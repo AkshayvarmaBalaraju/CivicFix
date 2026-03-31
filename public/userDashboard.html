@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>User Dashboard – CivicFix</title>
+    <meta name="description" content="Submit and track your civic complaints on CivicFix." />
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <nav class="topbar">
+      <a class="topbar-brand" href="/">
+        <svg viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <rect width="28" height="28" rx="8" fill="url(#g1)"/>
+          <path d="M7 14l5 5 9-9" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+          <defs>
+            <linearGradient id="g1" x1="0" y1="0" x2="28" y2="28" gradientUnits="userSpaceOnUse">
+              <stop stop-color="#4f8ef7"/>
+              <stop offset="1" stop-color="#8b5cf6"/>
+            </linearGradient>
+          </defs>
+        </svg>
+        CivicFix
+      </a>
+      <div style="display:flex;align-items:center;gap:12px;">
+        <span id="welcomeText" style="color:var(--text-2);font-size:0.85rem;"></span>
+        <button id="logoutBtn" class="btn btn-sm">Logout</button>
+      </div>
+    </nav>
+
+    <div class="page-wrapper">
+      <div class="dash-header fade-up">
+        <div>
+          <h1>My Dashboard</h1>
+          <p>Submit and track your civic complaints</p>
+        </div>
+      </div>
+
+      <!-- Submission form -->
+      <div class="card fade-up fade-up-d1" style="margin-bottom:24px;" id="submit-card">
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:20px;">
+          <span style="font-size:1.4rem;">📝</span>
+          <h2 style="margin:0;font-size:1.1rem;">Submit a New Complaint</h2>
+        </div>
+        <div id="submitError" class="error" style="display:none;margin-bottom:14px;"></div>
+        <form id="complaintForm" enctype="multipart/form-data">
+          <div class="row" style="gap:14px;">
+            <div class="col" style="flex:1 1 200px;">
+              <label for="issue-title">Issue Title</label>
+              <input id="issue-title" name="title" type="text" placeholder="e.g. Pothole on Main Street" required />
+            </div>
+            <div class="col" style="flex:1 1 200px;">
+              <label for="issue-location">Location</label>
+              <input id="issue-location" name="location" type="text" placeholder="e.g. 5th Ave, Block 3" required />
+            </div>
+          </div>
+          <div class="row" style="gap:14px;">
+            <div class="col" style="flex:2 1 300px;">
+              <label for="issue-desc">Description</label>
+              <textarea id="issue-desc" name="description" placeholder="Describe the issue in detail…" required></textarea>
+            </div>
+            <div class="col" style="flex:1 1 140px;">
+              <label for="issue-priority">Priority</label>
+              <select id="issue-priority" name="priority" required>
+                <option value="high">🔴 High</option>
+                <option value="medium" selected>🟡 Medium</option>
+                <option value="low">🟢 Low</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <label for="issue-image">Attach Image</label>
+            <input id="issue-image" name="image" type="file" accept="image/*" required style="cursor:pointer;" />
+          </div>
+          <button class="btn primary" type="submit" id="submit-complaint-btn" style="margin-top:4px;">
+            🚨 Submit Complaint
+          </button>
+        </form>
+      </div>
+
+      <!-- Active & History -->
+      <div class="row">
+        <div class="col" id="active-col">
+          <div class="card">
+            <div class="section-title">⏳ Pending / Assigned</div>
+            <div id="activeList"><p style="color:var(--text-3);font-size:0.9rem;">Loading…</p></div>
+          </div>
+        </div>
+        <div class="col" id="history-col">
+          <div class="card">
+            <div class="section-title">✅ History (Resolved)</div>
+            <div id="historyList"><p style="color:var(--text-3);font-size:0.9rem;">Loading…</p></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      const activeList = document.getElementById("activeList");
+      const historyList = document.getElementById("historyList");
+      const welcomeText = document.getElementById("welcomeText");
+      const logoutBtn = document.getElementById("logoutBtn");
+      const submitError = document.getElementById("submitError");
+      const submitBtn = document.getElementById("submit-complaint-btn");
+
+      function statusBadge(status) {
+        return `<span class="badge ${status}">${status}</span>`;
+      }
+
+      function priorityBadge(priority) {
+        const icons = { high: '🔴', medium: '🟡', low: '🟢' };
+        return `<span class="badge ${priority || 'medium'}">${icons[priority] || '🟡'} ${priority || 'medium'}</span>`;
+      }
+
+      function renderIssue(item) {
+        const date = item.dateCreated ? new Date(item.dateCreated).toLocaleString() : "";
+        const imgHtml = item.imagePath ? `<img class="thumb" src="${item.imagePath}" alt="Uploaded image" />` : "";
+        return `
+          <div class="issue-card">
+            <div class="issue-card-title">${item.title}</div>
+            <div class="issue-card-meta">
+              ${statusBadge(item.status)}
+              ${priorityBadge(item.priority)}
+              <span>📍 ${item.location}</span>
+              <span>🕐 ${date}</span>
+            </div>
+            ${imgHtml}
+          </div>
+        `;
+      }
+
+      async function ensureRole() {
+        const resp = await fetch("/auth/me");
+        if (!resp.ok) { window.location.href = "/login.html"; return null; }
+        const me = await resp.json();
+        if (me.role !== "user") { window.location.href = "/login.html"; return null; }
+        welcomeText.textContent = `👋 ${me.userId}`;
+        return me;
+      }
+
+      async function fetchMyIssues() {
+        const resp = await fetch("/issues/mine");
+        if (!resp.ok) throw new Error("Failed to fetch issues");
+        const data = await resp.json();
+        return data.issues || [];
+      }
+
+      async function refreshLists() {
+        const issues = await fetchMyIssues();
+        const active = issues.filter((i) => i.status === "pending" || i.status === "assigned");
+        const history = issues.filter((i) => i.status === "resolved");
+
+        activeList.innerHTML = active.length ? active.map(renderIssue).join("") : `<p style="color:var(--text-3);font-size:0.9rem;">No active complaints.</p>`;
+        historyList.innerHTML = history.length ? history.map(renderIssue).join("") : `<p style="color:var(--text-3);font-size:0.9rem;">No resolved complaints yet.</p>`;
+      }
+
+      logoutBtn.addEventListener("click", async () => {
+        await fetch("/auth/logout", { method: "POST" }).catch(() => {});
+        window.location.href = "/login.html";
+      });
+
+      const form = document.getElementById("complaintForm");
+      form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        submitError.style.display = "none";
+        submitError.textContent = "";
+        submitBtn.textContent = "Submitting…";
+        submitBtn.disabled = true;
+
+        const fd = new FormData();
+        fd.append("title", form.elements.title.value);
+        fd.append("description", form.elements.description.value);
+        fd.append("location", form.elements.location.value);
+        fd.append("priority", form.elements.priority.value);
+        fd.append("image", form.elements.image.files[0]);
+
+        try {
+          const resp = await fetch("/issues", { method: "POST", body: fd });
+          const data = await resp.json().catch(() => ({}));
+          if (!resp.ok) {
+            submitError.textContent = data.error || "Failed to submit complaint.";
+            submitError.style.display = "block";
+            submitBtn.textContent = "🚨 Submit Complaint";
+            submitBtn.disabled = false;
+            return;
+          }
+          form.reset();
+          submitBtn.textContent = "🚨 Submit Complaint";
+          submitBtn.disabled = false;
+          await refreshLists();
+        } catch (err) {
+          submitError.textContent = "Network error while submitting.";
+          submitError.style.display = "block";
+          submitBtn.textContent = "🚨 Submit Complaint";
+          submitBtn.disabled = false;
+        }
+      });
+
+      (async () => {
+        const me = await ensureRole();
+        if (!me) return;
+        await refreshLists();
+      })();
+    </script>
+  </body>
+</html>

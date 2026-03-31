@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>CivicFix – Civic Issue Reporting System</title>
+    <meta name="description" content="CivicFix helps citizens report civic issues, track status, and coordinate resolutions with authorities." />
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <!-- Topbar -->
+    <nav class="topbar">
+      <div class="topbar-brand">
+        <svg viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <rect width="28" height="28" rx="8" fill="url(#g1)"/>
+          <path d="M7 14l5 5 9-9" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+          <defs>
+            <linearGradient id="g1" x1="0" y1="0" x2="28" y2="28" gradientUnits="userSpaceOnUse">
+              <stop stop-color="#4f8ef7"/>
+              <stop offset="1" stop-color="#8b5cf6"/>
+            </linearGradient>
+          </defs>
+        </svg>
+        CivicFix
+      </div>
+      <div style="display:flex;gap:10px;">
+        <a class="btn btn-sm" href="/login.html">Login</a>
+        <a class="btn primary btn-sm" href="/register.html">Register</a>
+      </div>
+    </nav>
+
+    <!-- Hero -->
+    <div class="hero fade-up">
+      <div class="hero-badge">
+        <span class="live-dot"></span>
+        Live Civic Reporting Platform
+      </div>
+      <h1>Fix your city.<br /><span>Report. Track. Resolve.</span></h1>
+      <p>CivicFix empowers citizens to report infrastructure issues, track resolution status, and hold authorities accountable — all in one place.</p>
+      <div style="display:flex;gap:14px;justify-content:center;flex-wrap:wrap;">
+        <a class="btn primary" href="/register.html" id="get-started-btn">
+          Get Started Free
+        </a>
+        <a class="btn" href="/login.html" id="login-btn">
+          Sign In →
+        </a>
+      </div>
+    </div>
+
+    <!-- Cards -->
+    <div class="page-wrapper" style="padding-top:0;">
+      <div class="card-grid">
+        <!-- Login card -->
+        <div class="card fade-up fade-up-d1" id="login-card">
+          <div class="card-icon blue">🔐</div>
+          <h2>Login</h2>
+          <p style="color:var(--text-2);font-size:0.9rem;margin-bottom:18px;">Access your dashboard with your credentials.</p>
+          <a class="btn primary" href="/login.html" id="go-to-login-btn">Go to Login →</a>
+          <div class="cred-box">
+            <p><strong>Default Accounts</strong><br/>
+            🛡️ <strong>Admin</strong> — admin@civicfix.com / admin123<br/>
+            🏛️ <strong>Authority</strong> — authority@civicfix.com / authority123</p>
+          </div>
+        </div>
+
+        <!-- Register card -->
+        <div class="card fade-up fade-up-d2" id="register-card">
+          <div class="card-icon purple">👤</div>
+          <h2>Register as Citizen</h2>
+          <p style="color:var(--text-2);font-size:0.9rem;margin-bottom:18px;">Create your citizen account to start reporting civic issues in your area.</p>
+          <a class="btn" href="/register.html" id="create-account-btn">Create Citizen Account →</a>
+          <div class="cred-box" style="margin-top:14px;">
+            <p>✅ Free to join &nbsp;·&nbsp; 🔒 Secure &nbsp;·&nbsp; 📍 Location-aware reporting</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Feature strip -->
+      <div class="stat-strip" style="margin-top:32px;" id="feature-strip">
+        <div class="stat-box fade-up fade-up-d1">
+          <div class="val">📝</div>
+          <div class="lbl">Submit Complaints</div>
+        </div>
+        <div class="stat-box fade-up fade-up-d2">
+          <div class="val">📍</div>
+          <div class="lbl">Location Tracking</div>
+        </div>
+        <div class="stat-box fade-up fade-up-d3">
+          <div class="val">🔔</div>
+          <div class="lbl">Status Updates</div>
+        </div>
+        <div class="stat-box fade-up" style="animation-delay:0.4s">
+          <div class="val">✅</div>
+          <div class="lbl">Resolution Verified</div>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>

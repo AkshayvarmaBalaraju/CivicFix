@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Authority Dashboard – CivicFix</title>
+    <meta name="description" content="Manage assigned civic complaints on CivicFix." />
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <nav class="topbar">
+      <a class="topbar-brand" href="/">
+        <svg viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <rect width="28" height="28" rx="8" fill="url(#g1)"/>
+          <path d="M7 14l5 5 9-9" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+          <defs>
+            <linearGradient id="g1" x1="0" y1="0" x2="28" y2="28" gradientUnits="userSpaceOnUse">
+              <stop stop-color="#4f8ef7"/>
+              <stop offset="1" stop-color="#8b5cf6"/>
+            </linearGradient>
+          </defs>
+        </svg>
+        CivicFix
+      </a>
+      <div style="display:flex;align-items:center;gap:12px;">
+        <span id="welcomeText" style="color:var(--text-2);font-size:0.85rem;"></span>
+        <button id="logoutBtn" class="btn btn-sm">Logout</button>
+      </div>
+    </nav>
+
+    <div class="page-wrapper">
+      <div class="dash-header fade-up">
+        <div>
+          <h1>Authority Dashboard</h1>
+          <p>Review and resolve complaints assigned to you</p>
+        </div>
+      </div>
+
+      <div id="pageError" class="error" style="display:none;margin-bottom:18px;"></div>
+
+      <div class="row">
+        <div class="col" id="pending-col">
+          <div class="card">
+            <div class="section-title">⏳ Pending / Assigned</div>
+            <div id="pendingAssignedList"><p style="color:var(--text-3);font-size:0.9rem;">Loading…</p></div>
+          </div>
+        </div>
+        <div class="col" id="completed-col">
+          <div class="card">
+            <div class="section-title">✅ Completed (Resolved)</div>
+            <div id="completedList"><p style="color:var(--text-3);font-size:0.9rem;">Loading…</p></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      const pendingAssignedList = document.getElementById("pendingAssignedList");
+      const completedList = document.getElementById("completedList");
+      const welcomeText = document.getElementById("welcomeText");
+      const logoutBtn = document.getElementById("logoutBtn");
+      const pageError = document.getElementById("pageError");
+
+      function statusBadge(status) {
+        return `<span class="badge ${status}">${status}</span>`;
+      }
+
+      function priorityBadge(priority) {
+        const icons = { high: '🔴', medium: '🟡', low: '🟢' };
+        return `<span class="badge ${priority || 'medium'}">${icons[priority] || '🟡'} ${priority || 'medium'}</span>`;
+      }
+
+      function renderAuthorityIssue(item) {
+        const date = item.dateCreated ? new Date(item.dateCreated).toLocaleString() : "";
+        const imgHtml = item.imagePath ? `<img class="thumb" src="${item.imagePath}" alt="Uploaded image" />` : "";
+
+        let actions = "";
+        if (item.status === "pending") {
+          actions = `<div class="actions"><button class="btn primary btn-sm" onclick="updateStatus('${item._id}', 'assigned')" id="assign-${item._id}">Mark Assigned</button></div>`;
+        } else if (item.status === "assigned") {
+          actions = `<div class="actions"><button class="btn success btn-sm" onclick="updateStatus('${item._id}', 'resolved')" id="resolve-${item._id}">✅ Mark Resolved</button></div>`;
+        }
+
+        return `
+          <div class="issue-card">
+            <div class="issue-card-title">${item.title}</div>
+            <div class="issue-card-meta">
+              ${statusBadge(item.status)}
+              ${priorityBadge(item.priority)}
+              <span>📍 ${item.location}</span>
+              <span>🕐 ${date}</span>
+            </div>
+            <p style="color:var(--text-2);font-size:0.85rem;margin:6px 0;">${item.description}</p>
+            ${imgHtml}
+            ${actions}
+          </div>
+        `;
+      }
+
+      window.updateStatus = async (issueId, status) => {
+        pageError.style.display = "none";
+        pageError.textContent = "";
+
+        try {
+          const resp = await fetch(`/issues/${issueId}/status`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ status }),
+          });
+
+          const data = await resp.json().catch(() => ({}));
+          if (!resp.ok) {
+            pageError.textContent = data.error || "Failed to update status.";
+            pageError.style.display = "block";
+            return;
+          }
+
+          await refreshLists();
+        } catch (err) {
+          pageError.textContent = "Network error while updating status.";
+          pageError.style.display = "block";
+        }
+      };
+
+      async function ensureRole() {
+        const resp = await fetch("/auth/me");
+        if (!resp.ok) { window.location.href = "/login.html"; return null; }
+        const me = await resp.json();
+        if (me.role !== "authority") { window.location.href = "/login.html"; return null; }
+        welcomeText.textContent = `🏛️ ${me.userId}`;
+        return me;
+      }
+
+      async function fetchAssignedIssues() {
+        const resp = await fetch("/issues/assigned");
+        const data = await resp.json().catch(() => ({}));
+        if (!resp.ok) throw new Error(data.error || "Failed to fetch assigned issues.");
+        return data.issues || [];
+      }
+
+      async function refreshLists() {
+        const issues = await fetchAssignedIssues();
+        const pendingAssigned = issues.filter((i) => i.status === "pending" || i.status === "assigned");
+        const completed = issues.filter((i) => i.status === "resolved");
+
+        pendingAssignedList.innerHTML = pendingAssigned.length
+          ? pendingAssigned.map(renderAuthorityIssue).join("")
+          : `<p style="color:var(--text-3);font-size:0.9rem;">No pending/assigned complaints.</p>`;
+
+        completedList.innerHTML = completed.length
+          ? completed.map(renderAuthorityIssue).join("")
+          : `<p style="color:var(--text-3);font-size:0.9rem;">No completed complaints yet.</p>`;
+      }
+
+      logoutBtn.addEventListener("click", async () => {
+        await fetch("/auth/logout", { method: "POST" }).catch(() => {});
+        window.location.href = "/login.html";
+      });
+
+      (async () => {
+        const me = await ensureRole();
+        if (!me) return;
+        await refreshLists();
+      })();
+    </script>
+  </body>
+</html>

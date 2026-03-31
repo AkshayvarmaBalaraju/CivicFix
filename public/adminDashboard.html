@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Admin Dashboard – CivicFix</title>
+    <meta name="description" content="Manage all CivicFix complaints, users, and authorities." />
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <nav class="topbar">
+      <a class="topbar-brand" href="/">
+        <svg viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <rect width="28" height="28" rx="8" fill="url(#g1)"/>
+          <path d="M7 14l5 5 9-9" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+          <defs>
+            <linearGradient id="g1" x1="0" y1="0" x2="28" y2="28" gradientUnits="userSpaceOnUse">
+              <stop stop-color="#4f8ef7"/>
+              <stop offset="1" stop-color="#8b5cf6"/>
+            </linearGradient>
+          </defs>
+        </svg>
+        CivicFix
+      </a>
+      <div style="display:flex;align-items:center;gap:12px;">
+        <span id="welcomeText" style="color:var(--text-2);font-size:0.85rem;"></span>
+        <button id="logoutBtn" class="btn btn-sm">Logout</button>
+      </div>
+    </nav>
+
+    <div class="page-wrapper">
+      <div class="dash-header fade-up">
+        <div>
+          <h1>Admin Dashboard</h1>
+          <p>Manage all complaints, users, and authorities</p>
+        </div>
+      </div>
+
+      <div id="pageError" class="error" style="display:none;margin-bottom:18px;"></div>
+
+      <!-- Stat strip -->
+      <div class="stat-strip fade-up fade-up-d1" id="stat-strip">
+        <div class="stat-box">
+          <div class="val" id="statTotal">–</div>
+          <div class="lbl">Total Complaints</div>
+        </div>
+        <div class="stat-box">
+          <div class="val" id="statPending">–</div>
+          <div class="lbl">Pending</div>
+        </div>
+        <div class="stat-box">
+          <div class="val" id="statResolved">–</div>
+          <div class="lbl">Resolved</div>
+        </div>
+        <div class="stat-box">
+          <div class="val" id="statUsers">–</div>
+          <div class="lbl">Citizens</div>
+        </div>
+      </div>
+
+      <!-- Assign form -->
+      <div class="card fade-up fade-up-d2" style="margin-bottom:24px;" id="assign-card">
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:20px;">
+          <span style="font-size:1.4rem;">🎯</span>
+          <h2 style="margin:0;font-size:1.1rem;">Assign Complaint to Authority</h2>
+        </div>
+        <form id="assignForm">
+          <div class="row" style="gap:14px;">
+            <div class="col" style="flex:1 1 240px;">
+              <label for="issueSelect">Select Complaint</label>
+              <select name="issueId" required id="issueSelect"></select>
+            </div>
+            <div class="col" style="flex:1 1 240px;">
+              <label for="authoritySelect">Select Authority</label>
+              <select name="authorityId" required id="authoritySelect"></select>
+            </div>
+          </div>
+          <button class="btn primary" type="submit" id="assign-btn" style="margin-top:4px;">Assign →</button>
+        </form>
+      </div>
+
+      <!-- Complaints + Users side by side -->
+      <div class="row">
+        <div class="col" id="complaints-col">
+          <div class="card">
+            <div class="section-title">📋 All Complaints</div>
+            <div id="complaintsList"><p style="color:var(--text-3);font-size:0.9rem;">Loading…</p></div>
+          </div>
+        </div>
+
+        <div class="col" id="users-col">
+          <div class="card" style="margin-bottom:20px;">
+            <div class="section-title">👥 Citizens</div>
+            <div id="usersList"><p style="color:var(--text-3);font-size:0.9rem;">Loading…</p></div>
+          </div>
+          <div class="card">
+            <div class="section-title">🏛️ Authorities</div>
+            <div id="authoritiesList"><p style="color:var(--text-3);font-size:0.9rem;">Loading…</p></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      const welcomeText = document.getElementById("welcomeText");
+      const logoutBtn = document.getElementById("logoutBtn");
+      const pageError = document.getElementById("pageError");
+      const assignForm = document.getElementById("assignForm");
+      const issueSelect = document.getElementById("issueSelect");
+      const authoritySelect = document.getElementById("authoritySelect");
+      const complaintsList = document.getElementById("complaintsList");
+      const usersList = document.getElementById("usersList");
+      const authoritiesList = document.getElementById("authoritiesList");
+
+      let state = { issues: [], users: [], authorities: [] };
+
+      function setError(msg) {
+        pageError.textContent = msg || "";
+        pageError.style.display = msg ? "block" : "none";
+      }
+
+      function statusBadge(status) {
+        return `<span class="badge ${status}">${status}</span>`;
+      }
+
+      function priorityBadge(priority) {
+        const icons = { high: '🔴', medium: '🟡', low: '🟢' };
+        return `<span class="badge ${priority || 'medium'}">${icons[priority] || '🟡'} ${priority || 'medium'}</span>`;
+      }
+
+      function renderIssueCard(item) {
+        const createdBy = item.createdBy ? `${item.createdBy.name || ""} (${item.createdBy.email || ""})` : "Unknown";
+        const assignedTo = item.assignedTo ? `${item.assignedTo.name || ""} (${item.assignedTo.email || ""})` : "Unassigned";
+        const date = item.dateCreated ? new Date(item.dateCreated).toLocaleString() : "";
+        const imgHtml = item.imagePath ? `<img class="thumb" src="${item.imagePath}" alt="Uploaded image" />` : "";
+
+        return `
+          <div class="issue-card" id="issue-${item._id}">
+            <div class="issue-card-title">${item.title}</div>
+            <div class="issue-card-meta">
+              ${statusBadge(item.status)}
+              ${priorityBadge(item.priority)}
+              <span>📍 ${item.location}</span>
+              <span>🕐 ${date}</span>
+            </div>
+            <div style="font-size:0.82rem;color:var(--text-2);margin-bottom:4px;">👤 ${createdBy}</div>
+            <div style="font-size:0.82rem;color:var(--text-2);margin-bottom:8px;">🎯 Assigned: ${assignedTo}</div>
+            ${imgHtml}
+            <div class="actions">
+              <select id="statusSelect-${item._id}" style="width:auto;padding:7px 10px;font-size:0.82rem;">
+                <option value="pending"  ${item.status === "pending"  ? "selected" : ""}>pending</option>
+                <option value="assigned" ${item.status === "assigned" ? "selected" : ""}>assigned</option>
+                <option value="resolved" ${item.status === "resolved" ? "selected" : ""}>resolved</option>
+              </select>
+              <button class="btn primary btn-sm" type="button" onclick="updateStatus('${item._id}')" id="update-${item._id}">Update</button>
+              <button class="btn danger btn-sm"  type="button" onclick="deleteIssue('${item._id}')"  id="delete-${item._id}">Delete</button>
+            </div>
+          </div>
+        `;
+      }
+
+      window.updateStatus = async (issueId) => {
+        setError("");
+        const select = document.getElementById(`statusSelect-${issueId}`);
+        const newStatus = select ? select.value : null;
+        if (!newStatus) return;
+
+        try {
+          const resp = await fetch(`/admin/complaints/${issueId}/status`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ status: newStatus }),
+          });
+          const data = await resp.json().catch(() => ({}));
+          if (!resp.ok) { setError(data.error || "Status update failed."); return; }
+          await refreshAll();
+        } catch (err) { setError("Network error while updating status."); }
+      };
+
+      window.deleteIssue = async (issueId) => {
+        if (!confirm("Delete this complaint?")) return;
+        setError("");
+        try {
+          const resp = await fetch(`/admin/complaints/${issueId}`, { method: "DELETE" });
+          const data = await resp.json().catch(() => ({}));
+          if (!resp.ok) { setError(data.error || "Delete failed."); return; }
+          await refreshAll();
+        } catch (err) { setError("Network error while deleting complaint."); }
+      };
+
+      async function ensureAdminRole() {
+        const resp = await fetch("/auth/me");
+        if (!resp.ok) { window.location.href = "/login.html"; return null; }
+        const me = await resp.json();
+        if (me.role !== "admin") { window.location.href = "/login.html"; return null; }
+        welcomeText.textContent = `🛡️ ${me.userId}`;
+        return me;
+      }
+
+      async function fetchAll() {
+        const [cR, uR, aR] = await Promise.all([
+          fetch("/admin/complaints"), fetch("/admin/users"), fetch("/admin/authorities"),
+        ]);
+        const cD = await cR.json().catch(() => ({}));
+        const uD = await uR.json().catch(() => ({}));
+        const aD = await aR.json().catch(() => ({}));
+        if (!cR.ok) throw new Error(cD.error || "Failed to fetch complaints.");
+        if (!uR.ok) throw new Error(uD.error || "Failed to fetch users.");
+        if (!aR.ok) throw new Error(aD.error || "Failed to fetch authorities.");
+        return { issues: cD.issues || [], users: uD.users || [], authorities: aD.users || [] };
+      }
+
+      function renderSelectOptions(selectEl, items, labelFn) {
+        selectEl.innerHTML = "";
+        for (const it of items) {
+          const opt = document.createElement("option");
+          opt.value = it._id;
+          opt.textContent = labelFn(it);
+          selectEl.appendChild(opt);
+        }
+      }
+
+      function renderPeoplePill(person) {
+        return `<div style="display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid rgba(255,255,255,0.04);">
+          <span style="font-size:1rem;">👤</span>
+          <span style="font-size:0.87rem;color:var(--text-1);">${person.name}</span>
+          <span style="font-size:0.78rem;color:var(--text-3);">${person.email}</span>
+        </div>`;
+      }
+
+      function renderLists() {
+        complaintsList.innerHTML = state.issues.length
+          ? state.issues.map(renderIssueCard).join("")
+          : `<p style="color:var(--text-3);font-size:0.9rem;">No complaints found.</p>`;
+
+        usersList.innerHTML = state.users.length
+          ? state.users.map(renderPeoplePill).join("")
+          : `<p style="color:var(--text-3);font-size:0.9rem;">No users found.</p>`;
+
+        authoritiesList.innerHTML = state.authorities.length
+          ? state.authorities.map(renderPeoplePill).join("")
+          : `<p style="color:var(--text-3);font-size:0.9rem;">No authorities found.</p>`;
+
+        // Stats
+        document.getElementById("statTotal").textContent = state.issues.length;
+        document.getElementById("statPending").textContent = state.issues.filter(i => i.status === "pending").length;
+        document.getElementById("statResolved").textContent = state.issues.filter(i => i.status === "resolved").length;
+        document.getElementById("statUsers").textContent = state.users.length;
+
+        renderSelectOptions(issueSelect, state.issues, (i) => `${i.title} [${i.status}]`);
+        renderSelectOptions(authoritySelect, state.authorities, (a) => `${a.name} (${a.email})`);
+      }
+
+      async function refreshAll() {
+        setError("");
+        state = await fetchAll();
+        renderLists();
+      }
+
+      assignForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        setError("");
+        const issueId = issueSelect.value;
+        const authorityId = authoritySelect.value;
+        try {
+          const resp = await fetch("/admin/assign", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ issueId, authorityId }),
+          });
+          const data = await resp.json().catch(() => ({}));
+          if (!resp.ok) { setError(data.error || "Assignment failed."); return; }
+          await refreshAll();
+        } catch (err) { setError("Network error while assigning complaint."); }
+      });
+
+      logoutBtn.addEventListener("click", async () => {
+        await fetch("/auth/logout", { method: "POST" }).catch(() => {});
+        window.location.href = "/login.html";
+      });
+
+      (async () => {
+        const me = await ensureAdminRole();
+        if (!me) return;
+        await refreshAll();
+      })();
+    </script>
+  </body>
+</html>
